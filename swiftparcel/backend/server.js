@@ -3,8 +3,10 @@ import app from './app.js';
 import { connectDb } from './config/db.js';
 import { env } from './config/env.js';
 import { seedDatabase } from './config/seed.js';
+import { registerNotificationListener } from './listeners/notificationListener.js';
 
 async function start() {
+  registerNotificationListener();
   await connectDb();
   await seedDatabase();
   app.listen(env.port, () => {

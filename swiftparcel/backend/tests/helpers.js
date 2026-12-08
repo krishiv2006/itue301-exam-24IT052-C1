@@ -7,12 +7,14 @@ import { env } from '../config/env.js';
 import { seedHubs } from '../config/seed.js';
 import Customer from '../models/Customer.js';
 import Hub from '../models/Hub.js';
+import { registerNotificationListener } from '../listeners/notificationListener.js';
 
 export function decodeToken(token) {
   return jwt.verify(token, env.jwtSecret);
 }
 
 export async function startServer() {
+  registerNotificationListener();
   await connectDb();
   await resetExamCollections();
   await seedHubs({ force: true });
@@ -39,7 +41,7 @@ export async function jsonRequest(baseUrl, path, { method = 'GET', token, body }
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const payload = await response.json();
-  return { status: response.status, payload };
+  return { status: response.status, payload, headers: response.headers };
 }
 
 export async function registerCustomer(baseUrl, overrides = {}) {

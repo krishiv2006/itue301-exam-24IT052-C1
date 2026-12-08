@@ -77,6 +77,29 @@ A separate `AgentPanel-*.js` chunk exists after lazy loading. The main bundle is
 
 Details: `frontend/BUNDLE_BASELINE.txt` and `frontend/BUNDLE_LAZY.txt`.
 
-## Cache timings
+## Task 5: Caching, Events, and Scaling
 
-Pending until Task 5 is implemented and measured (three MISS and three HIT samples).
+`GET /api/v1/hubs` uses `node-cache` with the single key `hubs:all` and a 60-second TTL. The first request after a cache miss reads MongoDB and returns `X-Cache: MISS`; subsequent requests return the cached hub list with `X-Cache: HIT`. An agent hub update invalidates the key so the next hub request reloads current data.
+
+Parcel bookings emit `parcel-booked` after the parcel is saved. A server-registered listener simulates an SMS asynchronously and logs timestamped `[NOTIFY] start` and `[NOTIFY] done` messages; the booking response does not wait for notification completion.
+
+### Cache response-time measurements
+
+Collect these response times in Postman; no timings have been recorded yet.
+
+| Request | Cache Status | Response Time (ms) |
+| --- | --- | --- |
+| 1 | MISS | To be measured |
+| 2 | MISS | To be measured |
+| 3 | MISS | To be measured |
+| 4 | HIT | To be measured |
+| 5 | HIT | To be measured |
+| 6 | HIT | To be measured |
+
+Average MISS time, average HIT time, and their difference remain to be calculated from the six measured responses.
+
+### Scaling analysis
+
+With three backend instances, each `node-cache` belongs only to its own process, so cached hub data can become inconsistent between instances; a shared Redis cache can provide common cached data.
+An in-process EventEmitter reaches only listeners in its own process, so a message broker or queue such as RabbitMQ or Kafka is needed to distribute booking events across instances.
+Stateless application instances should not depend on their local memory for shared state or background work.

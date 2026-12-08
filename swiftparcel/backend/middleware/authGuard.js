@@ -16,7 +16,7 @@ export async function authGuard(req, res, next) {
     if (!user) {
       return next(new AppError('Authentication required', 401));
     }
-    req.user = { id: user.id, role: user.role };
+    req.user = { id: user.id, role: user.role, email: user.email };
     return next();
   } catch (err) {
     if (err.statusCode) return next(err);

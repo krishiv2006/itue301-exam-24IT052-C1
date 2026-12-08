@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { PARCEL_BOOKED, parcelEvents } from '../events/parcelEvents.js';
 import { AppError } from '../middleware/errorHandler.js';
 import Hub from '../models/Hub.js';
 import Parcel from '../models/Parcel.js';
@@ -62,6 +63,11 @@ export const createParcel = asyncHandler(async (req, res) => {
   });
 
   await parcel.populate(ORIGIN_POPULATE);
+  parcelEvents.emit(PARCEL_BOOKED, {
+    trackingId: parcel.trackingId,
+    destinationCity: parcel.destinationCity,
+    customerEmail: req.user.email,
+  });
   res.status(201).json({ success: true, data: serializeParcel(parcel) });
 });
 

@@ -1,11 +1,21 @@
 import { AppError } from '../middleware/errorHandler.js';
+import { HUBS_CACHE_KEY, hubCache } from '../config/cache.js';
 import Hub from '../models/Hub.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { serializeHub } from '../utils/serialize.js';
 
 export const listHubs = asyncHandler(async (req, res) => {
+  const cachedHubs = hubCache.get(HUBS_CACHE_KEY);
+  if (cachedHubs !== undefined) {
+    res.set('X-Cache', 'HIT');
+    return res.status(200).json({ success: true, data: cachedHubs });
+  }
+
   const hubs = await Hub.find().sort({ city: 1, name: 1 });
-  res.status(200).json({ success: true, data: hubs.map(serializeHub) });
+  const data = hubs.map(serializeHub);
+  hubCache.set(HUBS_CACHE_KEY, data);
+  res.set('X-Cache', 'MISS');
+  res.status(200).json({ success: true, data });
 });
 
 export const updateHub = asyncHandler(async (req, res) => {
@@ -22,5 +32,6 @@ export const updateHub = asyncHandler(async (req, res) => {
   }
 
   await hub.save();
+  hubCache.del(HUBS_CACHE_KEY);
   res.status(200).json({ success: true, data: serializeHub(hub) });
 });

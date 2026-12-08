@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { signToken } from '../config/jwt.js';
+import { HUBS_CACHE_KEY, hubCache } from '../config/cache.js';
+import { PARCEL_BOOKED, parcelEvents } from '../events/parcelEvents.js';
 import {
   createAgent,
   decodeToken,
@@ -77,11 +79,28 @@ test('unknown routes return a structured 404', async () => {
 });
 
 test('GET /api/v1/hubs lists seeded hubs including a closed hub', async () => {
-  const { status, payload } = await jsonRequest(ctx.url, '/api/v1/hubs');
-  assert.equal(status, 200);
-  assert.ok(Array.isArray(payload.data));
-  assert.ok(payload.data.length >= 3);
-  assert.ok(payload.data.some((hub) => hub.isOperational === false));
+  const miss = await jsonRequest(ctx.url, '/api/v1/hubs');
+  assert.equal(miss.status, 200);
+  assert.equal(miss.headers.get('x-cache'), 'MISS');
+  assert.ok(Array.isArray(miss.payload.data));
+  assert.ok(miss.payload.data.length >= 3);
+  assert.ok(miss.payload.data.some((hub) => hub.isOperational === false));
+
+  const hit = await jsonRequest(ctx.url, '/api/v1/hubs');
+  assert.equal(hit.headers.get('x-cache'), 'HIT');
+  assert.deepEqual(hit.payload.data, miss.payload.data);
+
+  const originalNow = Date.now;
+  const expiredAt = originalNow() + 60001;
+  let expired;
+  Date.now = () => expiredAt;
+  try {
+    expired = await jsonRequest(ctx.url, '/api/v1/hubs');
+  } finally {
+    Date.now = originalNow;
+    hubCache.del(HUBS_CACHE_KEY);
+  }
+  assert.equal(expired.headers.get('x-cache'), 'MISS');
 });
 
 test('protected parcel routes require a Bearer token', async () => {
@@ -104,17 +123,48 @@ test('customers can book, list, and cancel parcels', async () => {
   });
   assert.equal(invalid.status, 400);
 
-  const created = await jsonRequest(ctx.url, '/api/v1/parcels', {
-    method: 'POST',
-    token,
-    body: {
-      originHubId: mumbai.id,
-      destinationCity: 'Delhi',
-      weightKg: 2,
-      serviceType: 'express',
-      charge: 1,
-    },
-  });
+  const logs = [];
+  const originalLog = console.log;
+  console.log = (...args) => logs.push(args.join(' '));
+  let created;
+  let notification;
+  try {
+    const notificationPromise = new Promise((resolve) => {
+      parcelEvents.once(PARCEL_BOOKED, resolve);
+    });
+    const requestStartedAt = performance.now();
+    created = await jsonRequest(ctx.url, '/api/v1/parcels', {
+      method: 'POST',
+      token,
+      body: {
+        originHubId: mumbai.id,
+        destinationCity: 'Delhi',
+        weightKg: 2,
+        serviceType: 'express',
+        charge: 1,
+      },
+    });
+    notification = await notificationPromise;
+
+    assert.ok(performance.now() - requestStartedAt < 2000);
+    assert.equal(logs.some((line) => line.startsWith('[NOTIFY] start ')), true);
+    assert.equal(logs.some((line) => line.startsWith('[NOTIFY] done ')), false);
+    assert.equal(notification.trackingId, created.payload.data.trackingId);
+    assert.equal(notification.destinationCity, 'Delhi');
+    assert.equal(notification.customerEmail, auth.data.customer.email);
+
+    await new Promise((resolve) => setTimeout(resolve, 2100));
+  } finally {
+    console.log = originalLog;
+  }
+
+  assert.ok(logs.some((line) => /^\[NOTIFY\] start \d{4}-\d\d-\d\dT/.test(line)));
+  assert.ok(logs.some((line) => /^\[NOTIFY\] done \d{4}-\d\d-\d\dT/.test(line)));
+  const postLogIndex = logs.findIndex((line) => line.startsWith('POST /api/v1/parcels 201 '));
+  const notificationDoneIndex = logs.findIndex((line) => line.startsWith('[NOTIFY] done '));
+  assert.ok(postLogIndex >= 0);
+  assert.ok(notificationDoneIndex > postLogIndex);
+
   assert.equal(created.status, 201);
   assert.match(created.payload.data.trackingId, /^SP/);
   assert.equal(created.payload.data.charge, 135);
@@ -236,13 +286,24 @@ test('agents can update hubs and parcel status; customers cannot', async () => {
   assert.equal(agentJwt.role, 'agent');
   assert.equal(agentJwt.id, user.id);
 
+  await jsonRequest(ctx.url, '/api/v1/hubs');
+  const primed = await jsonRequest(ctx.url, '/api/v1/hubs');
+  assert.equal(primed.headers.get('x-cache'), 'HIT');
+
   const hub = await jsonRequest(ctx.url, `/api/v1/hubs/${pune.id}`, {
     method: 'PATCH',
     token: agentToken,
-    body: { isOperational: true },
+    body: { isOperational: false },
   });
   assert.equal(hub.status, 200);
-  assert.equal(hub.payload.data.isOperational, true);
+  assert.equal(hub.payload.data.isOperational, false);
+
+  const refreshed = await jsonRequest(ctx.url, '/api/v1/hubs');
+  assert.equal(refreshed.headers.get('x-cache'), 'MISS');
+  assert.equal(
+    refreshed.payload.data.find((item) => item.id === pune.id).isOperational,
+    false
+  );
 
   const invalidId = await jsonRequest(ctx.url, '/api/v1/hubs/not-an-object-id', {
     method: 'PATCH',

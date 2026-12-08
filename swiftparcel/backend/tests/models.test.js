@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { before, describe, test } from 'node:test';
-import { connectDb } from '../config/db.js';
+import { after, before, describe, test } from 'node:test';
+import { connectDb, disconnectDb } from '../config/db.js';
 import Customer from '../models/Customer.js';
 import Hub from '../models/Hub.js';
 import Parcel from '../models/Parcel.js';
@@ -10,6 +10,10 @@ before(async () => {
   await connectDb();
   await Customer.deleteMany({ email: /@example.com$/i });
 }, { timeout: 120000 });
+
+after(async () => {
+  await disconnectDb();
+});
 
 test('Customer uses collection Customer and hides password by default', async () => {
   assert.equal(Customer.collection.collectionName, 'Customer');
