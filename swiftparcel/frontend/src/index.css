@@ -1,0 +1,288 @@
+:root {
+  --bg: #f4f6f8;
+  --surface: #ffffff;
+  --text: #1c2430;
+  --muted: #5b6777;
+  --border: #d7dee8;
+  --primary: #0f4c81;
+  --primary-dark: #0b3a63;
+  --danger: #b42318;
+  --express: #7a2e0e;
+  --express-bg: #fef0c7;
+  --booked: #175cd3;
+  --booked-bg: #eff4ff;
+  --transit: #b54708;
+  --transit-bg: #fffaeb;
+  --ofd: #6941c6;
+  --ofd-bg: #f4ebff;
+  --delivered: #027a48;
+  --delivered-bg: #ecfdf3;
+  --cancelled: #667085;
+  --cancelled-bg: #f2f4f7;
+  --shadow: 0 8px 24px rgba(15, 76, 129, 0.08);
+  --radius: 12px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0 0 0.5rem;
+}
+
+.navbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 1.5rem;
+  background: var(--primary);
+  color: #fff;
+}
+
+.brand {
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  font-size: 1.15rem;
+}
+
+.nav-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.nav-links a {
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+}
+
+.nav-links a.active,
+.nav-links a:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.nav-user {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.role-chip {
+  text-transform: capitalize;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.8rem;
+}
+
+.page {
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.page-narrow {
+  max-width: 520px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 1.25rem;
+}
+
+.form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.form label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.btn {
+  border: 0;
+  border-radius: 8px;
+  padding: 0.6rem 0.9rem;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+
+.btn-primary:hover {
+  background: var(--primary-dark);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.charge-preview {
+  margin: 0;
+  padding: 0.75rem;
+  background: #eef6fb;
+  border-radius: 8px;
+}
+
+.alert {
+  margin: 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+}
+
+.alert-error {
+  background: #fef3f2;
+  color: var(--danger);
+}
+
+.alert-info {
+  background: #eff8ff;
+  color: var(--primary);
+}
+
+.parcel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.parcel-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.parcel-card-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  padding: 0.2rem 0.55rem;
+}
+
+.badge-express {
+  background: var(--express-bg);
+  color: var(--express);
+}
+
+.badge-booked {
+  background: var(--booked-bg);
+  color: var(--booked);
+}
+
+.badge-in-transit {
+  background: var(--transit-bg);
+  color: var(--transit);
+}
+
+.badge-out-for-delivery {
+  background: var(--ofd-bg);
+  color: var(--ofd);
+}
+
+.badge-delivered {
+  background: var(--delivered-bg);
+  color: var(--delivered);
+}
+
+.badge-cancelled {
+  background: var(--cancelled-bg);
+  color: var(--cancelled);
+}
+
+.parcel-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin: 0;
+}
+
+.parcel-meta dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.parcel-meta dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .navbar {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .nav-user {
+    margin-left: 0;
+  }
+}

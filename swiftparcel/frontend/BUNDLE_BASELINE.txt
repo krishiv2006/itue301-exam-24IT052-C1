@@ -1,0 +1,13 @@
+Task 1 baseline production build (eager AgentPanel, no React.lazy)
+
+Command: npm run build
+Vite: 8.4.1
+Date: 2026-12-08
+
+dist/index.html                   0.46 kB │ gzip:  0.30 kB
+dist/assets/index-DWlIkYhd.css    3.32 kB │ gzip:  1.22 kB
+dist/assets/index-BA4FoWUM.js   265.60 kB │ gzip: 84.23 kB
+
+Main JS bundle (uncompressed): 265.60 kB
+Main JS bundle (gzip): 84.23 kB
+Chunks: 1 JS file (no AgentPanel split)
