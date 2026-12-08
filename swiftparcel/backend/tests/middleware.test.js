@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { test } from 'node:test';
+import { describe, test } from 'node:test';
 import { authorize } from '../middleware/authorize.js';
 import { requestLogger } from '../middleware/requestLogger.js';
 import { validateParcel } from '../middleware/validateParcel.js';
 
+describe('middleware', () => {
 test('requestLogger logs method, path, status and duration on finish', async () => {
   const lines = [];
   const original = console.log;
@@ -50,4 +51,5 @@ test('validateParcel rejects invalid weight before controllers run', () => {
   });
   assert.equal(error.statusCode, 400);
   assert.match(error.message, /weightKg/);
+});
 });

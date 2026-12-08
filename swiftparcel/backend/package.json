@@ -6,13 +6,16 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test tests/api.test.js tests/middleware.test.js"
+    "seed": "node scripts/seedHubs.js",
+    "seed:agent": "node scripts/createAgent.js",
+    "test": "node --test --test-isolation=none --test-concurrency=1 --test-timeout=60000 tests/api.test.js tests/middleware.test.js tests/models.test.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^5.1.0",
-    "jsonwebtoken": "^9.0.2"
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.19.3"
   }
 }

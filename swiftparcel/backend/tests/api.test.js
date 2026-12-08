@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict';
-import { after, before, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import { signToken } from '../config/jwt.js';
 import {
   createAgent,
   decodeToken,
+  findHubByCity,
   jsonRequest,
   registerCustomer,
   startServer,
 } from './helpers.js';
 
+describe('SwiftParcel API', () => {
 let ctx;
 
 before(async () => {
   ctx = await startServer();
-});
+}, { timeout: 120000 });
 
 after(async () => {
-  await ctx.close();
+  if (ctx?.close) {
+    await ctx.close();
+  }
 });
 
 test('POST /api/v1/auth/register creates a customer and hides the password hash', async () => {
@@ -33,6 +37,7 @@ test('POST /api/v1/auth/register creates a customer and hides the password hash'
   assert.equal(payload.data.customer.password, undefined);
   assert.equal(payload.data.customer.passwordHash, undefined);
   assert.equal(JSON.stringify(payload).includes('passwordHash'), false);
+  assert.equal(JSON.stringify(payload).includes('"password"'), false);
 
   const decoded = decodeToken(payload.data.token);
   assert.equal(decoded.role, 'customer');
@@ -55,7 +60,7 @@ test('POST /api/v1/auth/login returns a JWT and rejects bad passwords', async ()
   });
   assert.equal(ok.status, 200);
   assert.ok(ok.payload.data.token);
-  assert.equal(ok.payload.data.customer.passwordHash, undefined);
+  assert.equal(ok.payload.data.customer.password, undefined);
 
   const bad = await jsonRequest(ctx.url, '/api/v1/auth/login', {
     method: 'POST',
@@ -71,11 +76,12 @@ test('unknown routes return a structured 404', async () => {
   assert.match(payload.message, /Route not found/);
 });
 
-test('GET /api/v1/hubs lists hubs', async () => {
+test('GET /api/v1/hubs lists seeded hubs including a closed hub', async () => {
   const { status, payload } = await jsonRequest(ctx.url, '/api/v1/hubs');
   assert.equal(status, 200);
   assert.ok(Array.isArray(payload.data));
   assert.ok(payload.data.length >= 3);
+  assert.ok(payload.data.some((hub) => hub.isOperational === false));
 });
 
 test('protected parcel routes require a Bearer token', async () => {
@@ -85,6 +91,7 @@ test('protected parcel routes require a Bearer token', async () => {
 });
 
 test('customers can book, list, and cancel parcels', async () => {
+  const mumbai = await findHubByCity('Mumbai');
   const { payload: auth } = await registerCustomer(ctx.url, {
     email: 'booker@example.com',
   });
@@ -93,7 +100,7 @@ test('customers can book, list, and cancel parcels', async () => {
   const invalid = await jsonRequest(ctx.url, '/api/v1/parcels', {
     method: 'POST',
     token,
-    body: { originHubId: 'hub-mumbai', destinationCity: 'Delhi', weightKg: 2 },
+    body: { originHubId: mumbai.id, destinationCity: 'Delhi', weightKg: 2 },
   });
   assert.equal(invalid.status, 400);
 
@@ -101,7 +108,7 @@ test('customers can book, list, and cancel parcels', async () => {
     method: 'POST',
     token,
     body: {
-      originHubId: 'hub-mumbai',
+      originHubId: mumbai.id,
       destinationCity: 'Delhi',
       weightKg: 2,
       serviceType: 'express',
@@ -117,6 +124,7 @@ test('customers can book, list, and cancel parcels', async () => {
   assert.equal(mine.status, 200);
   assert.equal(mine.payload.data.length, 1);
   assert.equal(mine.payload.data[0].originHubId.name, 'Mumbai Hub');
+  assert.equal(mine.payload.data[0].originHubId.city, 'Mumbai');
 
   const cancelled = await jsonRequest(
     ctx.url,
@@ -134,7 +142,68 @@ test('customers can book, list, and cancel parcels', async () => {
   assert.equal(again.status, 400);
 });
 
+test('rejects nonexistent or closed origin hubs and skipped status jumps', async () => {
+  const nashik = await findHubByCity('Nashik');
+  const pune = await findHubByCity('Pune');
+  const { payload: auth } = await registerCustomer(ctx.url, {
+    email: 'rules@example.com',
+  });
+  const token = auth.data.token;
+
+  const closed = await jsonRequest(ctx.url, '/api/v1/parcels', {
+    method: 'POST',
+    token,
+    body: {
+      originHubId: nashik.id,
+      destinationCity: 'Goa',
+      weightKg: 1,
+      serviceType: 'standard',
+    },
+  });
+  assert.equal(closed.status, 400);
+  assert.match(closed.payload.message, /not operational/i);
+
+  const missing = await jsonRequest(ctx.url, '/api/v1/parcels', {
+    method: 'POST',
+    token,
+    body: {
+      originHubId: '64b0f2c2a1b2c3d4e5f60789',
+      destinationCity: 'Goa',
+      weightKg: 1,
+      serviceType: 'standard',
+    },
+  });
+  assert.equal(missing.status, 400);
+
+  const booked = await jsonRequest(ctx.url, '/api/v1/parcels', {
+    method: 'POST',
+    token,
+    body: {
+      originHubId: pune.id,
+      destinationCity: 'Surat',
+      weightKg: 1,
+      serviceType: 'standard',
+    },
+  });
+  assert.equal(booked.status, 201);
+
+  const { user, password } = await createAgent();
+  const login = await jsonRequest(ctx.url, '/api/v1/auth/login', {
+    method: 'POST',
+    body: { email: user.email, password },
+  });
+  const agentToken = login.payload.data.token;
+
+  const skipped = await jsonRequest(
+    ctx.url,
+    `/api/v1/parcels/${booked.payload.data.id}/status`,
+    { method: 'PATCH', token: agentToken, body: { status: 'delivered' } }
+  );
+  assert.equal(skipped.status, 400);
+});
+
 test('agents can update hubs and parcel status; customers cannot', async () => {
+  const pune = await findHubByCity('Pune');
   const { payload: customerAuth } = await registerCustomer(ctx.url, {
     email: 'not-agent@example.com',
   });
@@ -143,14 +212,14 @@ test('agents can update hubs and parcel status; customers cannot', async () => {
     method: 'POST',
     token: customerToken,
     body: {
-      originHubId: 'hub-pune',
+      originHubId: pune.id,
       destinationCity: 'Surat',
       weightKg: 1,
       serviceType: 'standard',
     },
   });
 
-  const deniedHub = await jsonRequest(ctx.url, '/api/v1/hubs/hub-pune', {
+  const deniedHub = await jsonRequest(ctx.url, `/api/v1/hubs/${pune.id}`, {
     method: 'PATCH',
     token: customerToken,
     body: { isOperational: false },
@@ -167,13 +236,20 @@ test('agents can update hubs and parcel status; customers cannot', async () => {
   assert.equal(agentJwt.role, 'agent');
   assert.equal(agentJwt.id, user.id);
 
-  const hub = await jsonRequest(ctx.url, '/api/v1/hubs/hub-pune', {
+  const hub = await jsonRequest(ctx.url, `/api/v1/hubs/${pune.id}`, {
     method: 'PATCH',
     token: agentToken,
-    body: { isOperational: false },
+    body: { isOperational: true },
   });
   assert.equal(hub.status, 200);
-  assert.equal(hub.payload.data.isOperational, false);
+  assert.equal(hub.payload.data.isOperational, true);
+
+  const invalidId = await jsonRequest(ctx.url, '/api/v1/hubs/not-an-object-id', {
+    method: 'PATCH',
+    token: agentToken,
+    body: { isOperational: true },
+  });
+  assert.equal(invalidId.status, 400);
 
   const deniedStatus = await jsonRequest(
     ctx.url,
@@ -190,11 +266,12 @@ test('agents can update hubs and parcel status; customers cannot', async () => {
   assert.equal(updated.status, 200);
   assert.equal(updated.payload.data.status, 'in-transit');
 
-  const forged = signToken({ id: 'missing-user', role: 'agent' });
-  const invalidUser = await jsonRequest(ctx.url, '/api/v1/hubs/hub-pune', {
+  const forged = signToken({ id: '64b0f2c2a1b2c3d4e5f60789', role: 'agent' });
+  const invalidUser = await jsonRequest(ctx.url, `/api/v1/hubs/${pune.id}`, {
     method: 'PATCH',
     token: forged,
     body: { isOperational: true },
   });
   assert.equal(invalidUser.status, 401);
+});
 });

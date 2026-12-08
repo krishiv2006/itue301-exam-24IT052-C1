@@ -2,22 +2,29 @@ import bcrypt from 'bcrypt';
 import { createServer } from 'node:http';
 import jwt from 'jsonwebtoken';
 import app from '../app.js';
+import { connectDb, resetExamCollections } from '../config/db.js';
 import { env } from '../config/env.js';
-import { store } from '../models/store.js';
+import { seedHubs } from '../config/seed.js';
+import Customer from '../models/Customer.js';
+import Hub from '../models/Hub.js';
 
 export function decodeToken(token) {
   return jwt.verify(token, env.jwtSecret);
 }
 
 export async function startServer() {
-  store.reset();
+  await connectDb();
+  await resetExamCollections();
+  await seedHubs({ force: true });
   const server = createServer(app);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
   return {
     server,
     url: `http://127.0.0.1:${port}`,
-    close: () => new Promise((resolve) => server.close(resolve)),
+    close: async () => {
+      await new Promise((resolve) => server.close(resolve));
+    },
   };
 }
 
@@ -52,11 +59,15 @@ export async function registerCustomer(baseUrl, overrides = {}) {
 
 export async function createAgent() {
   const password = 'AgentPass123';
-  const user = store.createUser({
+  const user = await Customer.create({
     name: 'Depot Agent',
     email: `agent-${Date.now()}@swiftparcel.local`,
-    passwordHash: await bcrypt.hash(password, 10),
+    password: await bcrypt.hash(password, 10),
     role: 'agent',
   });
   return { user, password };
+}
+
+export async function findHubByCity(city) {
+  return Hub.findOne({ city });
 }

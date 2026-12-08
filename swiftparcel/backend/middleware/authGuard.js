@@ -1,8 +1,8 @@
 import { verifyToken } from '../config/jwt.js';
-import { store } from '../models/store.js';
+import Customer from '../models/Customer.js';
 import { AppError } from './errorHandler.js';
 
-export function authGuard(req, res, next) {
+export async function authGuard(req, res, next) {
   const header = req.headers.authorization || '';
   const [scheme, token] = header.split(' ');
 
@@ -12,13 +12,14 @@ export function authGuard(req, res, next) {
 
   try {
     const payload = verifyToken(token);
-    const user = store.findUserById(payload.id);
+    const user = await Customer.findById(payload.id);
     if (!user) {
       return next(new AppError('Authentication required', 401));
     }
-    req.user = { id: payload.id, role: payload.role };
+    req.user = { id: user.id, role: user.role };
     return next();
-  } catch {
+  } catch (err) {
+    if (err.statusCode) return next(err);
     return next(new AppError('Invalid or expired token', 401));
   }
 }
