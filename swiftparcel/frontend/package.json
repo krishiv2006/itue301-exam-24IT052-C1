@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node src/utils/charge.test.mjs",
+    "test": "node src/utils/charge.test.mjs && node src/utils/filterParcels.test.mjs && node src/api/normalize.test.mjs && node src/pages/myParcelsError.test.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

@@ -1,0 +1,15 @@
+Task 2 production build (React.lazy + Suspense for AgentPanel)
+
+Command: npm run build
+Vite: 8.4.1
+Date: 2026-12-08
+
+dist/index.html                       0.46 kB │ gzip:  0.29 kB
+dist/assets/index-JngBqy1b.css        3.57 kB │ gzip:  1.31 kB
+dist/assets/AgentPanel-BIcwlq2K.js    0.48 kB │ gzip:  0.29 kB
+dist/assets/index-BLBRUZ-8.js       271.76 kB │ gzip: 86.10 kB
+
+Main JS bundle (uncompressed): 271.76 kB
+Main JS bundle (gzip): 86.10 kB
+AgentPanel chunk: dist/assets/AgentPanel-BIcwlq2K.js (0.48 kB, gzip 0.29 kB)
+Chunks: 2 JS files (AgentPanel is a separate chunk)

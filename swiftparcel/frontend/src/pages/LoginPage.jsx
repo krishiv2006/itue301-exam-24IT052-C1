@@ -1,48 +1,78 @@
 import { useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
+import { loginRequest, registerRequest } from '../api/auth';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const { token, role, login } = useAuth();
   const navigate = useNavigate();
+  const [mode, setMode] = useState('login');
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [phone, setPhone] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   if (token) {
     return <Navigate to={role === 'agent' ? '/agent' : '/my-parcels'} replace />;
   }
 
-  const handleSubmit = (event) => {
+  const completeAuth = (session) => {
+    login(session);
+    navigate(session.role === 'agent' ? '/agent' : '/my-parcels');
+  };
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setError('');
-
-    if (!email.trim() || !password.trim()) {
-      setError('Email and password are required.');
-      return;
+    setSubmitting(true);
+    try {
+      const session =
+        mode === 'register'
+          ? await registerRequest({ name, email, password, phone })
+          : await loginRequest(email, password);
+      if (!session.token) {
+        throw new Error('Login did not return a token.');
+      }
+      completeAuth(session);
+    } catch (err) {
+      setError(err.message || 'Unable to sign in.');
+    } finally {
+      setSubmitting(false);
     }
-
-    const resolvedRole = email.toLowerCase().includes('agent') ? 'agent' : 'customer';
-    const name = email.split('@')[0];
-
-    login({
-      token: `task1-local-${Date.now()}`,
-      role: resolvedRole,
-      customer: { name, email: email.toLowerCase() },
-    });
-
-    navigate(resolvedRole === 'agent' ? '/agent' : '/my-parcels');
   };
 
   return (
     <main className="page page-narrow">
-      <h1>Sign in</h1>
+      <h1>{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
       <p className="muted">
-        Local session for Task 1. Use an email containing <strong>agent</strong> to open the
-        agent panel.
+        Customer accounts use JWT authentication. Agent access is assigned on the
+        server, not during public registration.
       </p>
       <form className="card form" onSubmit={handleSubmit}>
         {error && <p className="alert alert-error">{error}</p>}
+        {mode === 'register' && (
+          <>
+            <label>
+              Name
+              <input
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </label>
+            <label>
+              Phone
+              <input
+                type="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+            </label>
+          </>
+        )}
         <label>
           Email
           <input
@@ -59,12 +89,22 @@ export default function LoginPage() {
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             required
           />
         </label>
-        <button type="submit" className="btn btn-primary">
-          Login
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
+          {submitting ? 'Please wait...' : mode === 'login' ? 'Login' : 'Register'}
+        </button>
+        <button
+          type="button"
+          className="btn btn-link"
+          onClick={() => {
+            setMode(mode === 'login' ? 'register' : 'login');
+            setError('');
+          }}
+        >
+          {mode === 'login' ? 'Need an account? Register' : 'Have an account? Login'}
         </button>
       </form>
     </main>
